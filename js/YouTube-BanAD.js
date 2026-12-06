@@ -13,12 +13,15 @@
     "adLayoutLoggingData",
     "adSignalsInfo",
     "adServingData",
-    "adPlaybackContext"
+    "adPlaybackContext",
+    "adBadge",
+    "adBadgeRenderer"
   ]);
 
   const adRenderers = new Set([
     "adSlotRenderer",
     "adSlotMetadata",
+    "adSlotAndLayoutRenderer",
     "adLayoutRenderer",
     "adBreakRenderer",
     "adBreakServiceRenderer",
@@ -32,28 +35,55 @@
     "displayAdRenderer",
     "carouselAdRenderer",
     "companionSlotRenderer",
+    "actionCompanionAdRenderer",
     "searchPyvRenderer",
     "statementBannerRenderer",
+    "bannerPromoRenderer",
+    "videoMastheadAdV3Renderer",
+    "primetimePromoRenderer",
     "topBannerImageTextIconButtonedLayoutViewModel",
     "videoAdPlaybackRenderer",
     "playerLegacyDesktopYpcTrailerRenderer"
   ]);
 
-  const wrappers = new Set(["richItemRenderer", "itemSectionRenderer"]);
+  function hasAdMarker(value) {
+    if (!value || typeof value !== "object") return false;
 
-  function isAdNode(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    return Object.keys(value).some(key => adRenderers.has(key));
+    if (Array.isArray(value)) {
+      return value.some(hasAdMarker);
+    }
+
+    for (const key of Object.keys(value)) {
+      if (adFields.has(key) || adRenderers.has(key)) return true;
+      if (hasAdMarker(value[key])) return true;
+    }
+
+    return false;
   }
 
   function clean(value) {
     if (Array.isArray(value)) {
       for (let i = value.length - 1; i >= 0; i--) {
-        if (isAdNode(value[i])) {
+        const item = value[i];
+
+        // Remove the complete feed card when an ad renderer is nested
+        // inside richItemRenderer, rather than leaving an empty card shell.
+        if (
+          item &&
+          typeof item === "object" &&
+          item.richItemRenderer &&
+          hasAdMarker(item.richItemRenderer)
+        ) {
           value.splice(i, 1);
-        } else {
-          clean(value[i]);
+          continue;
         }
+
+        if (hasAdMarker(item) && Object.keys(item || {}).some(key => adRenderers.has(key))) {
+          value.splice(i, 1);
+          continue;
+        }
+
+        clean(item);
       }
       return;
     }
@@ -67,11 +97,17 @@
       }
 
       const child = value[key];
-      if (wrappers.has(key) && child && typeof child === "object") {
-        if (isAdNode(child.content)) {
-          delete value[key];
-          continue;
-        }
+
+      // richItemRenderer is a single feed card. Remove only that card;
+      // do not remove the surrounding itemSectionRenderer or feed section.
+      if (
+        key === "richItemRenderer" &&
+        child &&
+        typeof child === "object" &&
+        hasAdMarker(child)
+      ) {
+        delete value[key];
+        continue;
       }
 
       clean(child);
