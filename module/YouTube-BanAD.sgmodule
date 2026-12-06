@@ -22,23 +22,4 @@ YouTube-Web-Response = type=http-response,pattern=^https?:\/\/(www|m)\.youtube\.
 YouTube-Ad-Request = type=http-request,pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/.*&(oad|ctier),script-path=https://raw.githubusercontent.com/Choler/Surge/master/Script/YouTube.js
 
 [MITM]
-hostname = %APPEND% *.googlevideo.com, *.youtube.com, youtubei.googleapis.com#!name = YouTube 去广告
-#!desc = 拦截常见广告域名，并清理 YouTube App 与网页端 InnerTube API 广告数据
-#!category = 去广告
-
-[Rule]
-DOMAIN-SUFFIX,doubleclick.net,REJECT
-DOMAIN-SUFFIX,googlesyndication.com,REJECT
-DOMAIN-SUFFIX,googleadservices.com,REJECT
-DOMAIN,pagead2.googlesyndication.com,REJECT
-DOMAIN,googleads.g.doubleclick.net,REJECT
-
-[URL Rewrite]
-^https?:\/\/www\.youtube\.com\/api\/stats\/ads reject
-^https?:\/\/www\.youtube\.com\/pagead\/ reject
-
-[Script]
-YouTube去广告 = type=http-response,pattern=^https:\/\/(youtubei\.googleapis\.com|www\.youtube\.com)\/youtubei\/v1\/(browse|next|player(\/ad_break)?|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|config|log_event)(\?.*)?$,requires-body=true,max-size=-1,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/refs/heads/main/js/YouTube-BanAD.js
-
-[MITM]
-hostname = %APPEND% youtubei.googleapis.com, www.youtube.com
+hostname = %APPEND% *.googlevideo.com, *.youtube.com, youtubei.googleapis.com
