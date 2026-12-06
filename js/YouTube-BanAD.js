@@ -20,6 +20,10 @@
     "adSlotRenderer",
     "adSlotMetadata",
     "adLayoutRenderer",
+    "adBreakRenderer",
+    "adBreakServiceRenderer",
+    "adPlacementRenderer",
+    "adVideoRenderer",
     "inFeedAdLayoutRenderer",
     "promotedVideoRenderer",
     "compactPromotedVideoRenderer",
@@ -64,8 +68,7 @@
 
       const child = value[key];
       if (wrappers.has(key) && child && typeof child === "object") {
-        const content = child.content;
-        if (isAdNode(content)) {
+        if (isAdNode(child.content)) {
           delete value[key];
           continue;
         }
