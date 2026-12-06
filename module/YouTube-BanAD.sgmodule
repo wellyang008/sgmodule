@@ -1,4 +1,28 @@
-#!name = YouTube 去广告
+#!name=YouTube & Web 去广告增强
+#!desc=去除 YouTube App 及 Web 端视频贴片、信息流广告，支持画中画与后台播放
+#!category=广告拦截
+
+[Rule]
+# 拦截已知纯粹的广告追踪与遥测接口（避免误杀正常视频流）
+URL-REGEX,^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?.*&oad,REJECT-DROP
+URL-REGEX,^https?:\/\/[\w-]+\.googlevideo\.com\/ptracking\?.*pltype=adhost,REJECT
+URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/api\/stats\/ads,REJECT
+URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/pagead\/,REJECT
+URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/ptracking\?,REJECT
+URL-REGEX,^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?.*adformat=,REJECT
+
+[Script]
+# 1. 核心响应体改写（剥离 Protobuf/JSON 中的 adPlacements / playerAds 字段）
+YouTube-Response = type=http-response,pattern=^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting),requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/Maasea/sgmodule/master/Script/Youtube/youtube.response.js
+
+# 2. 针对 Web 浏览器端（www.youtube.com / m.youtube.com）的接口改写
+YouTube-Web-Response = type=http-response,pattern=^https?:\/\/(www|m)\.youtube\.com\/youtubei\/v1\/(browse|next|player|search),requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/Maasea/sgmodule/master/Script/Youtube/youtube.response.js
+
+# 3. 拦截视频流中的广告切片请求
+YouTube-Ad-Request = type=http-request,pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/.*&(oad|ctier),script-path=https://raw.githubusercontent.com/Choler/Surge/master/Script/YouTube.js
+
+[MITM]
+hostname = %APPEND% *.googlevideo.com, *.youtube.com, youtubei.googleapis.com#!name = YouTube 去广告
 #!desc = 拦截常见广告域名，并清理 YouTube App 与网页端 InnerTube API 广告数据
 #!category = 去广告
 
