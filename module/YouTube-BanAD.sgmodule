@@ -1,5 +1,5 @@
 #!name = YouTube 去广告
-#!desc = 拦截广告域名与广告请求，清理播放接口中的广告数据
+#!desc = 拦截常见广告域名，并清理 YouTube API 响应中的广告数据
 #!category = 去广告
 
 [Rule]
@@ -10,11 +10,11 @@ DOMAIN,pagead2.googlesyndication.com,REJECT
 DOMAIN,googleads.g.doubleclick.net,REJECT
 
 [URL Rewrite]
-^https?:\/\/www\.youtube\.com\/api\/stats\/ads reject
-^https?:\/\/www\.youtube\.com\/pagead\/ reject
+^https?:\\/\\/www\\.youtube\\.com\\/api\\/stats\\/ads reject
+^https?:\\/\\/www\\.youtube\\.com\\/pagead\\/ reject
 
 [Script]
-YouTube去广告 = type=http-response,pattern=^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(player|next|browse|search),requires-body=1,max-size=-1,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/refs/heads/main/js/YouTube-BanAD.js
+YouTube去广告 = type=http-response,pattern=^https:\\/\\/youtubei\\.googleapis\\.com\\/youtubei\\/v1\\/(player|next|browse|search)(\\?|$),requires-body=1,max-size=-1,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/refs/heads/main/js/YouTube-BanAD.js
 
 [MITM]
 hostname = %APPEND% youtubei.googleapis.com, www.youtube.com
