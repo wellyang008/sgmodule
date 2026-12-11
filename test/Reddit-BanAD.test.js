@@ -464,8 +464,8 @@ assert.deepStrictEqual(clean("<shreddit-ad-post>nope</shreddit-ad-post>", "text/
 const scriptUrls = [...moduleText.matchAll(/script-path=([^\s,]+)/g)].map((match) => match[1]);
 assert.strictEqual(scriptUrls.length, 1);
 scriptUrls.forEach((url) => {
-  assert.strictEqual(url, "https://raw.githubusercontent.com/wellyang008/sgmodule/cursor/reddit-ban-ad-9ef3/js/Reddit-BanAD.js?v=1");
-  assert.ok(!/maasea|choler|\/main\/js\/|blob/i.test(url));
+  assert.strictEqual(url, "https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/Reddit-BanAD.js");
+  assert.ok(!/maasea|choler|reddit-ban-ad-9ef3|blob/i.test(url));
 });
 assert.ok(moduleText.includes("#!author = wellyang008"));
 assert.ok(moduleText.includes("#!homepage = https://github.com/wellyang008/sgmodule"));
