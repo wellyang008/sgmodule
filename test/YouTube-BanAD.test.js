@@ -123,6 +123,144 @@ assert.ok(includes(sameFieldResult.body, "Normal video"));
 assert.ok(!includes(sameFieldResult.body, "Sponsored title"));
 assert.ok(!includes(sameFieldResult.body, "pagead"));
 
+// The sponsored card is the only value of its field number. The page context
+// and a videoLockup under a different field must stay.
+const pageContext = field(1, 2, field(1, 0, writeVarint(7)));
+const onlyAd = concat([
+  field(1, 2, str("Only sponsored card")),
+  field(8, 2, field(2, 2, str("https://www.youtube.com/pagead/adview?ai=only")))
+]);
+const lockup = concat([
+  field(1, 2, str("videoLockup")),
+  field(2, 2, str("Keep watching"))
+]);
+const onlyChildPage = concat([
+  pageContext,
+  field(9, 2, concat([
+    field(3, 2, lockup),
+    field(1, 2, onlyAd)
+  ]))
+]);
+const onlyChild = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/browse", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: onlyChildPage }
+});
+assert.ok(onlyChild.body, "page with a lone sponsored card should still be rewritten");
+assert.ok(includes(onlyChild.body, "videoLockup"));
+assert.ok(includes(onlyChild.body, "Keep watching"));
+assert.ok(!includes(onlyChild.body, "Only sponsored card"));
+assert.ok(!includes(onlyChild.body, "pagead"));
+assert.ok(indexOfBytes(onlyChild.body, lockup) !== -1);
+
+const wrappedOnly = concat([
+  pageContext,
+  field(4, 2, lockup),
+  field(9, 2, field(1, 2, onlyAd))
+]);
+const wrappedResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/browse", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: wrappedOnly }
+});
+assert.ok(includes(wrappedResult.body, "Keep watching"));
+assert.ok(!includes(wrappedResult.body, "Only sponsored card"));
+assert.ok(!includes(wrappedResult.body, "pagead"));
+
+const homeSponsored = concat([
+  field(1, 2, str("Home sponsored video")),
+  field(454362329, 2, field(1, 2, str("sponsored-video-body")))
+]);
+const homePage = concat([
+  pageContext,
+  field(9, 2, concat([
+    field(1, 2, lockup),
+    field(1, 2, homeSponsored)
+  ]))
+]);
+const homeResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/browse?prettyPrint=false", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: homePage }
+});
+assert.ok(includes(homeResult.body, "Keep watching"));
+assert.ok(includes(homeResult.body, "videoLockup"));
+assert.ok(!includes(homeResult.body, "Home sponsored video"));
+assert.ok(!includes(homeResult.body, "sponsored-video-body"));
+
+const displayCard = concat([
+  field(1, 2, str("Watch page display ad")),
+  field(491441836, 2, field(1, 2, str("video_display_full_buttoned_layout.eml")))
+]);
+const portraitCard = concat([
+  field(1, 2, str("Portrait display ad")),
+  field(4, 2, str("full_width_portrait_image_layout.eml-js"))
+]);
+const watchNext = concat([
+  pageContext,
+  field(8, 2, concat([
+    field(1, 2, lockup),
+    field(2, 2, displayCard),
+    field(2, 2, portraitCard)
+  ]))
+]);
+const watchResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/next", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: watchNext }
+});
+assert.ok(includes(watchResult.body, "Keep watching"));
+assert.ok(includes(watchResult.body, "videoLockup"));
+assert.ok(!includes(watchResult.body, "Watch page display ad"));
+assert.ok(!includes(watchResult.body, "video_display_full_buttoned_layout"));
+assert.ok(!includes(watchResult.body, "Portrait display ad"));
+assert.ok(!includes(watchResult.body, "full_width_portrait_image_layout"));
+
+const squarePage = concat([
+  pageContext,
+  field(9, 2, concat([
+    field(1, 2, lockup),
+    field(6, 2, concat([
+      field(1, 2, str("Square display ad")),
+      field(2, 2, str("full_width_square_image_layout.eml-fe"))
+    ])),
+    field(6, 2, concat([
+      field(1, 2, str("Button group ad")),
+      field(2, 2, str("video_display_button_group_layout.eml"))
+    ]))
+  ]))
+]);
+const squareResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/next?key=1", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: squarePage }
+});
+assert.ok(includes(squareResult.body, "videoLockup"));
+assert.ok(!includes(squareResult.body, "Square display ad"));
+assert.ok(!includes(squareResult.body, "Button group ad"));
+assert.ok(!includes(squareResult.body, "full_width_square_image_layout"));
+assert.ok(!includes(squareResult.body, "video_display_button_group_layout"));
+
+const jsonWatch = {
+  responseContext: { token: "page" },
+  contents: {
+    results: [
+      { videoLockup: { videoId: "keep", title: "Keep watching" } }
+    ],
+    adSlot: [
+      { sponsoredDisplay: { title: "Under player", layout: "video_display_full_buttoned_layout.eml" } }
+    ]
+  },
+  home: [
+    { videoLockup: { videoId: "home-keep", title: "Home video" } },
+    { sponsoredVideo: { title: "Home sponsored", layout: "video_display_button_group_layout" } }
+  ]
+};
+const jsonWatchResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/next", headers: {} },
+  response: { headers: { "content-type": "application/json" }, body: new TextEncoder().encode(JSON.stringify(jsonWatch)) }
+});
+const jsonWatchClean = JSON.parse(text(jsonWatchResult.body));
+assert.deepStrictEqual(jsonWatchClean.contents.results.map((item) => item.videoLockup.videoId), ["keep"]);
+assert.strictEqual(jsonWatchClean.contents.adSlot, undefined);
+assert.deepStrictEqual(jsonWatchClean.home.map((item) => item.videoLockup && item.videoLockup.videoId), ["home-keep"]);
+assert.strictEqual(jsonWatchClean.responseContext.token, "page");
+
 const nextFeed = run({
   request: { url: "https://youtubei.googleapis.com/youtubei/v1/next", headers: {} },
   response: { headers: { "content-type": "application/x-protobuf" }, body: browse }
