@@ -236,6 +236,70 @@ assert.ok(!includes(squareResult.body, "Button group ad"));
 assert.ok(!includes(squareResult.body, "full_width_square_image_layout"));
 assert.ok(!includes(squareResult.body, "video_display_button_group_layout"));
 
+const watchPlayer = concat([
+  field(2, 2, str("OK")),
+  field(4, 2, str("https://rr---sn.googlevideo.com/videoplayback?id=watch")),
+  field(7, 2, str("ADPLACEMENT")),
+  field(9, 2, concat([
+    field(3, 2, field(1, 2, str("https://s.youtube.com/api/stats/watchtime?docid=watch"))),
+    field(18, 2, field(1, 2, str("https://www.youtube.com/pagead/viewthroughconversion/watch")))
+  ]))
+]);
+const belowPlayer = concat([
+  field(1, 2, str("Sponsored below player")),
+  field(491441836, 2, field(1, 2, str("video_display_full_buttoned_layout.eml")))
+]);
+const pageadCard = concat([
+  field(1, 2, str("Pagead below player")),
+  field(3, 2, str("https://www.youtube.com/pagead/adview?below=1"))
+]);
+const injectionCard = concat([
+  field(1, 2, str("inline_injection_entrypoint_layout.eml")),
+  field(2, 2, str("Injection below player"))
+]);
+const getWatch = field(1, 2, concat([
+  field(2, 2, watchPlayer),
+  field(3, 2, concat([
+    field(1, 2, lockup),
+    field(1, 2, belowPlayer),
+    field(1, 2, pageadCard),
+    field(1, 2, injectionCard)
+  ]))
+]));
+const getWatchResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/get_watch?prettyPrint=false", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: getWatch }
+});
+assert.ok(getWatchResult.body, "get_watch should be rewritten");
+const getWatchText = text(getWatchResult.body);
+assert.ok(getWatchText.includes("videoplayback?id=watch"), "player stream stays");
+assert.ok(getWatchText.includes("watchtime?docid=watch"), "watchtime stats stay");
+assert.ok(getWatchText.includes("OK"));
+assert.ok(getWatchText.includes("Keep watching"));
+assert.ok(getWatchText.includes("videoLockup"));
+assert.ok(!getWatchText.includes("ADPLACEMENT"));
+assert.ok(!getWatchText.includes("pagead"));
+assert.ok(!getWatchText.includes("Sponsored below player"));
+assert.ok(!getWatchText.includes("video_display_full_buttoned_layout"));
+assert.ok(!getWatchText.includes("Pagead below player"));
+assert.ok(!getWatchText.includes("inline_injection_entrypoint_layout"));
+assert.ok(!getWatchText.includes("Injection below player"));
+assert.ok(indexOfBytes(getWatchResult.body, lockup) !== -1);
+
+const onlyBelow = field(1, 2, concat([
+  field(2, 2, watchPlayer),
+  field(3, 2, belowPlayer)
+]));
+const onlyBelowResult = run({
+  request: { url: "https://youtubei.googleapis.com/youtubei/v1/get_watch", headers: {} },
+  response: { headers: { "content-type": "application/x-protobuf" }, body: onlyBelow }
+});
+const onlyBelowText = text(onlyBelowResult.body);
+assert.ok(onlyBelowText.includes("videoplayback?id=watch"));
+assert.ok(!onlyBelowText.includes("Sponsored below player"));
+assert.ok(!onlyBelowText.includes("video_display_full_buttoned_layout"));
+assert.ok(!onlyBelowText.includes("ADPLACEMENT"));
+
 const jsonWatch = {
   responseContext: { token: "page" },
   contents: {

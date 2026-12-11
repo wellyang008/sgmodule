@@ -1,6 +1,6 @@
 // YouTube 去广告。Surge http-request 与 http-response 共用本文件。
-// JSON 与 Protobuf 都会删广告字段。首页和观看页推荐里的赞助卡片整条删除，
-// 正常视频（含 videoLockup）保留。赞助卡片可以是该层唯一的一项。
+// JSON 与 Protobuf 都会删广告字段。首页和观看页（含 /youtubei/v1/get_watch
+// 里播放器下方的推荐）的赞助卡片整条删除，正常视频（含 videoLockup）和播放器响应保留。
 // 带 ack 的 initplayback 是加密 Onesie，里面的播放器响应无法在本地解密；
 // 直接回空 200，让 App 改走 /youtubei/v1/player，再由本脚本去掉贴片字段。
 (() => {
@@ -488,12 +488,29 @@
     return changed ? encodeMessage(out) : bytes;
   }
 
+  function contentHasPlayer(bytes) {
+    try {
+      const fields = parseMessage(bytes);
+      for (let i = 0; i < fields.length; i++) {
+        if (fields[i].fieldNo === 2 && fields[i].wire === 2) return true;
+      }
+    } catch (error) {}
+    return false;
+  }
+
+  // 非播放器字段里的赞助卡整段删掉。stripFeed 返回 null 表示这一段本身就是广告。
+  function stripFeedValue(bytes) {
+    if (!bytes || !containsFeedMarker(bytes)) return bytes;
+    return stripFeed(bytes);
+  }
+
   function stripWatchContent(bytes) {
     const fields = parseMessage(bytes);
     let changed = false;
     const out = [];
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
+      // field 2 是播放器。里面的 pagead 只属于贴片统计，不能按信息流卡片整段删掉。
       if (field.fieldNo === 2 && field.wire === 2) {
         try {
           const next = stripPlayer(field.data);
@@ -503,6 +520,20 @@
             continue;
           }
         } catch (error) {}
+        out.push(field);
+        continue;
+      }
+      if (field.wire === 2 && containsFeedMarker(field.data)) {
+        const next = stripFeedValue(field.data);
+        if (!next) {
+          changed = true;
+          continue;
+        }
+        if (!sameBytes(next, field.data)) {
+          changed = true;
+          out.push({ fieldNo: field.fieldNo, wire: 2, data: next });
+          continue;
+        }
       }
       out.push(field);
     }
@@ -515,7 +546,20 @@
     const out = [];
     for (let i = 0; i < fields.length; i++) {
       const field = fields[i];
-      // get_watch: field 1 contents -> field 2 player
+      // 没有播放器的 contents 整段按信息流处理，避免推荐区赞助卡被留在 get_watch 里。
+      if (field.wire === 2 && containsFeedMarker(field.data) && !contentHasPlayer(field.data)) {
+        const next = stripFeedValue(field.data);
+        if (!next) {
+          changed = true;
+          continue;
+        }
+        if (!sameBytes(next, field.data)) {
+          changed = true;
+          out.push({ fieldNo: field.fieldNo, wire: 2, data: next });
+          continue;
+        }
+      }
+      // get_watch: field 1 contents -> field 2 player，其余字段是观看页下方的推荐。
       if (field.fieldNo === 1 && field.wire === 2) {
         try {
           const next = stripWatchContent(field.data);
