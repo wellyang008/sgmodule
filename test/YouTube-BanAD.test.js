@@ -427,11 +427,10 @@ assert.deepStrictEqual(jsonClean.contents.map((item) => {
 }), ["keep"]);
 
 const scriptUrls = [...moduleText.matchAll(/script-path=([^\s,]+)/g)].map((match) => match[1]);
-assert.ok(scriptUrls.length >= 2);
+assert.strictEqual(scriptUrls.length, 3);
 scriptUrls.forEach((url) => {
-  assert.ok(url.startsWith("https://raw.githubusercontent.com/wellyang008/sgmodule/"));
-  assert.ok(url.includes("/js/YouTube-BanAD.js"));
-  assert.ok(!/maasea|choler|\/main\/js\//i.test(url));
+  assert.strictEqual(url, "https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/YouTube-BanAD.js");
+  assert.ok(!/maasea|choler|youtube-feed-preroll/i.test(url));
 });
 assert.ok(moduleText.includes("script-update-interval=3600"));
 assert.ok(moduleText.includes("-redirector*.googlevideo.com"));
