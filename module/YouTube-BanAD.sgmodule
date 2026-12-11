@@ -1,25 +1,32 @@
-#!name=YouTube & Web 去广告增强
-#!desc=去除 YouTube App 及 Web 端视频贴片、信息流广告，支持画中画与后台播放
-#!category=广告拦截
+#!name = YouTube 去广告
+#!desc = 去除 YouTube App 与网页的贴片、信息流和 Shorts 广告。需开启 HTTPS 解密并信任证书，适用于 Surge iOS 与 Mac。
+#!author = wellyang008
+#!homepage = https://github.com/wellyang008/sgmodule
+#!category = 广告拦截
 
 [Rule]
-# 拦截已知纯粹的广告追踪与遥测接口（避免误杀正常视频流）
-URL-REGEX,^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback\?.*&oad,REJECT-DROP
-URL-REGEX,^https?:\/\/[\w-]+\.googlevideo\.com\/ptracking\?.*pltype=adhost,REJECT
-URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/api\/stats\/ads,REJECT
-URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/pagead\/,REJECT
-URL-REGEX,^https?:\/\/(www|m)\.youtube\.com\/ptracking\?,REJECT
-URL-REGEX,^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?.*adformat=,REJECT
+# 这些域名只提供广告和广告测量，播放走 googlevideo.com，不在这里拒绝。
+DOMAIN-SUFFIX,doubleclick.net,REJECT,pre-matching
+DOMAIN-SUFFIX,googlesyndication.com,REJECT,pre-matching
+DOMAIN-SUFFIX,googleadservices.com,REJECT,pre-matching
+DOMAIN-SUFFIX,adservice.google.com,REJECT,pre-matching
+DOMAIN,ads.youtube.com,REJECT,pre-matching
+# HTTP/3 不经过 MITM，InnerTube 脚本就看不到广告字段。只把这些 API 主机的 UDP/443 退回 TCP。
+# 不匹配 googlevideo.com，避免打断正片。
+AND,((OR,((DOMAIN-SUFFIX,youtube.com),(DOMAIN,youtubei.googleapis.com),(DOMAIN,youtubei-att.googleapis.com))),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+[Map Local]
+# 空 200，播放器不必等待拒绝页面。仅匹配广告测量路径，不匹配 /api/stats/playback 和 watchtime。
+^https?:\/\/(www|m|music|s)\.youtube\.com\/pagead\/ data-type=text data="" status-code=200
+^https?:\/\/(www|m|music|s)\.youtube\.com\/pcs\/activeview data-type=text data="" status-code=200
+^https?:\/\/(www|m|music|s)\.youtube\.com\/api\/stats\/ads data-type=text data="" status-code=200
+^https?:\/\/(www|m|music|s)\.youtube\.com\/api\/stats\/atr data-type=text data="" status-code=200
+^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?.*adformat= data-type=text data="" status-code=200
+^https?:\/\/(www|m|music|s)\.youtube\.com\/ptracking\?.*pltype=adhost data-type=text data="" status-code=200
 
 [Script]
-# 1. 核心响应体改写（剥离 Protobuf/JSON 中的 adPlacements / playerAds 字段）
-YouTube-Response = type=http-response,pattern=^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting),requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/Maasea/sgmodule/master/Script/Youtube/youtube.response.js
-
-# 2. 针对 Web 浏览器端（www.youtube.com / m.youtube.com）的接口改写
-YouTube-Web-Response = type=http-response,pattern=^https?:\/\/(www|m)\.youtube\.com\/youtubei\/v1\/(browse|next|player|search),requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/Maasea/sgmodule/master/Script/Youtube/youtube.response.js
-
-# 3. 拦截视频流中的广告切片请求
-YouTube-Ad-Request = type=http-request,pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/.*&(oad|ctier),script-path=https://raw.githubusercontent.com/Choler/Surge/master/Script/YouTube.js
+YouTube-AdBreak = type=http-request,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/player\/ad_break(\?.*)?$,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/YouTube-BanAD.js,timeout=10
+YouTube-Response = type=http-response,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/(browse|next|player|search|guide|get_watch|reel\/reel_watch_sequence|reel\/reel_item_watch)(\?.*)?$,requires-body=true,binary-body-mode=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/YouTube-BanAD.js,timeout=15
 
 [MITM]
-hostname = %APPEND% *.googlevideo.com, *.youtube.com, youtubei.googleapis.com
+hostname = %APPEND% youtubei.googleapis.com, youtubei-att.googleapis.com, www.youtube.com, m.youtube.com, music.youtube.com, s.youtube.com
