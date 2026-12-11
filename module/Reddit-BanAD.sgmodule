@@ -1,0 +1,27 @@
+#!name = Reddit 去广告
+#!desc = 去除 Reddit iOS App 与网页的信息流推广帖、帖子页和评论区广告。需开启 HTTPS 解密并信任证书。MITM 主机：gql.reddit.com、gql-fed.reddit.com、www.reddit.com、old.reddit.com、new.reddit.com、m.reddit.com、sh.reddit.com、oauth.reddit.com、gateway.reddit.com、reddit.com。适用于 Surge iOS 与 Mac。
+#!author = wellyang008
+#!homepage = https://github.com/wellyang008/sgmodule
+#!category = 广告拦截
+
+[Rule]
+# 这些主机只提供广告像素和测量，不提供帖子、评论或媒体。
+# 图片和视频在 i.redd.it、v.redd.it、preview.redd.it，样式在 www.redditstatic.com，不在这里拒绝。
+# out.reddit.com 是外链跳转，拒绝它会打断站外链接，所以不拒绝。
+DOMAIN,alb.reddit.com,REJECT,pre-matching
+DOMAIN,ads.reddit.com,REJECT,pre-matching
+DOMAIN,pixel-config.reddit.com,REJECT,pre-matching
+DOMAIN,events.redditmedia.com,REJECT,pre-matching
+# HTTP/3 不经过 MITM，脚本就看不到信息流里的广告字段。只把这些网页和 API 主机的 UDP/443 退回 TCP。
+# 不匹配 i.redd.it、v.redd.it、preview.redd.it，避免打断图片和视频。
+AND,((OR,((DOMAIN,gql.reddit.com),(DOMAIN,gql-fed.reddit.com),(DOMAIN,www.reddit.com),(DOMAIN,old.reddit.com),(DOMAIN,new.reddit.com),(DOMAIN,m.reddit.com),(DOMAIN,sh.reddit.com),(DOMAIN,oauth.reddit.com),(DOMAIN,gateway.reddit.com),(DOMAIN,reddit.com))),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+[Map Local]
+# 像素脚本。不匹配 redditstatic.com 上的网页静态资源。
+^https?:\/\/www\.redditstatic\.com\/ads\/ data-type=text data="" status-code=200
+
+[Script]
+Reddit-Response = type=http-response,pattern=^https?:\/\/((gql(-fed)?|oauth|gateway|www|old|new|m|sh)\.reddit\.com|reddit\.com)\/,requires-body=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/Reddit-BanAD.js,script-update-interval=3600,timeout=15
+
+[MITM]
+hostname = %APPEND% gql.reddit.com, gql-fed.reddit.com, www.reddit.com, old.reddit.com, new.reddit.com, m.reddit.com, sh.reddit.com, oauth.reddit.com, gateway.reddit.com, reddit.com
