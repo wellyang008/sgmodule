@@ -1,5 +1,5 @@
 #!name = YouTube 去广告
-#!desc = 去除 YouTube App 与网页的贴片、信息流和 Shorts 广告。需开启 HTTPS 解密并信任证书，适用于 Surge iOS 与 Mac。
+#!desc = 去除 YouTube App 与网页的首页赞助、片头广告和 Shorts 广告。需开启 HTTPS 解密并信任证书，适用于 Surge iOS 与 Mac。
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
 #!category = 广告拦截
@@ -11,9 +11,9 @@ DOMAIN-SUFFIX,googlesyndication.com,REJECT,pre-matching
 DOMAIN-SUFFIX,googleadservices.com,REJECT,pre-matching
 DOMAIN-SUFFIX,adservice.google.com,REJECT,pre-matching
 DOMAIN,ads.youtube.com,REJECT,pre-matching
-# HTTP/3 不经过 MITM，InnerTube 脚本就看不到广告字段。只把这些 API 主机的 UDP/443 退回 TCP。
-# 不匹配 googlevideo.com，避免打断正片。
-AND,((OR,((DOMAIN-SUFFIX,youtube.com),(DOMAIN,youtubei.googleapis.com),(DOMAIN,youtubei-att.googleapis.com))),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+# HTTP/3 不经过 MITM。API 和 googlevideo 的 UDP/443 退回 TCP 后，Onesie 的 initplayback 才能被脚本接住。
+# 这里是立即拒绝，客户端会改走 TCP，不是把正片丢到超时。
+AND,((OR,((DOMAIN-SUFFIX,youtube.com),(DOMAIN-SUFFIX,googlevideo.com),(DOMAIN,youtubei.googleapis.com),(DOMAIN,youtubei-att.googleapis.com))),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 
 [Map Local]
 # 空 200，播放器不必等待拒绝页面。仅匹配广告测量路径，不匹配 /api/stats/playback 和 watchtime。
@@ -25,8 +25,12 @@ AND,((OR,((DOMAIN-SUFFIX,youtube.com),(DOMAIN,youtubei.googleapis.com),(DOMAIN,y
 ^https?:\/\/(www|m|music|s)\.youtube\.com\/ptracking\?.*pltype=adhost data-type=text data="" status-code=200
 
 [Script]
-YouTube-AdBreak = type=http-request,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/player\/ad_break(\?.*)?$,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/YouTube-BanAD.js,timeout=10
-YouTube-Response = type=http-response,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/(browse|next|player|search|guide|get_watch|reel\/reel_watch_sequence|reel\/reel_item_watch)(\?.*)?$,requires-body=true,binary-body-mode=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/YouTube-BanAD.js,timeout=15
+# ack = 加密 Onesie；oad = 广告片初始化。两者都立刻回空 200。videoplayback 不匹配这条。
+YouTube-Init = type=http-request,pattern=^https?:\/\/[^\/]*googlevideo\.com\/initplayback\?.*[&?](?:ack|oad)=,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/cursor/youtube-feed-preroll-c515/js/YouTube-BanAD.js,script-update-interval=3600,timeout=5
+YouTube-AdBreak = type=http-request,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/player\/ad_break(\?.*)?$,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/cursor/youtube-feed-preroll-c515/js/YouTube-BanAD.js,script-update-interval=3600,timeout=10
+YouTube-Response = type=http-response,pattern=^https?:\/\/(youtubei\.googleapis\.com|youtubei-att\.googleapis\.com|(www|m|music)\.youtube\.com)\/youtubei\/v1\/(browse|next|player|search|guide|get_watch|reel\/reel_watch_sequence|reel\/reel_item_watch)(\?.*)?$,requires-body=true,binary-body-mode=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/cursor/youtube-feed-preroll-c515/js/YouTube-BanAD.js,script-update-interval=3600,timeout=15
 
 [MITM]
-hostname = %APPEND% youtubei.googleapis.com, youtubei-att.googleapis.com, www.youtube.com, m.youtube.com, music.youtube.com, s.youtube.com
+# redirector 只负责下发播放地址，排除它。其余 googlevideo 要解密，脚本才能看见 initplayback 的路径。
+# 脚本不改 videoplayback 的响应。
+hostname = %APPEND% -redirector*.googlevideo.com, *.googlevideo.com, youtubei.googleapis.com, youtubei-att.googleapis.com, www.youtube.com, m.youtube.com, music.youtube.com, s.youtube.com

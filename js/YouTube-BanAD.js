@@ -1,6 +1,8 @@
 // YouTube 去广告。Surge http-request 与 http-response 共用本文件。
-// JSON（网页 / 部分客户端）按字段删广告；Protobuf（iOS / Mac App 的 InnerTube）
-// 只删除已核对过的广告字段，播放地址和字幕原样保留。
+// JSON 与 Protobuf 都会删广告字段。首页信息流里带 pagead 或
+// inline_injection_entrypoint_layout.eml 的卡片整条删除，旁边的正常视频保留。
+// 带 ack 的 initplayback 是加密 Onesie，里面的播放器响应无法在本地解密；
+// 直接回空 200，让 App 改走 /youtubei/v1/player，再由本脚本去掉贴片字段。
 (() => {
   const AD_KEYS = new Set([
     "adPlacements", "playerAds", "adSlots", "adSlotRenderer",
@@ -35,6 +37,11 @@
 
   const AD_URL = /pagead|doubleclick\.net|googlesyndication\.com|googleadservices\.com|googleads\.g\.doubleclick|adservice\.google\.|\/api\/stats\/ads\b|\/api\/stats\/atr\b|pltype=adhost|\/pcs\/activeview/i;
   const MEDIA_URL = /googlevideo\.com\/(?:videoplayback|initplayback)/i;
+  const FEED_MARKERS = [
+    [112, 97, 103, 101, 97, 100], // pagead
+    // inline_injection_entrypoint_layout.eml
+    [105, 110, 108, 105, 110, 101, 95, 105, 110, 106, 101, 99, 116, 105, 111, 110, 95, 101, 110, 116, 114, 121, 112, 111, 105, 110, 116, 95, 108, 97, 121, 111, 117, 116, 46, 101, 109, 108]
+  ];
 
   function finish(value) {
     $done(value || {});
@@ -325,7 +332,7 @@
       let changed = false;
       for (let i = node.length - 1; i >= 0; i--) {
         const item = node[i];
-        if (isAdCard(item) || isAdShell(item) || isAdEntry(item, 0)) {
+        if (isAdCard(item) || isAdShell(item) || isAdEntry(item, 0) || isJsonFeedAd(item)) {
           node.splice(i, 1);
           changed = true;
           continue;
@@ -346,6 +353,51 @@
       if (cleanJson(node[key])) changed = true;
     }
     return changed;
+  }
+
+  function isJsonFeedAd(node) {
+    return jsonContainsFeedMarker(node, 0) && !jsonHasMixedFeedList(node, 0);
+  }
+
+  function jsonContainsFeedMarker(node, depth) {
+    if (node == null || depth > 12) return false;
+    if (typeof node === "string") {
+      return node.indexOf("pagead") !== -1 || node.indexOf("inline_injection_entrypoint_layout.eml") !== -1;
+    }
+    if (typeof node !== "object") return false;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        if (jsonContainsFeedMarker(node[i], depth + 1)) return true;
+      }
+      return false;
+    }
+    const keys = Object.keys(node);
+    for (let i = 0; i < keys.length; i++) {
+      if (jsonContainsFeedMarker(node[keys[i]], depth + 1)) return true;
+    }
+    return false;
+  }
+
+  function jsonHasMixedFeedList(node, depth) {
+    if (!node || typeof node !== "object" || depth > 12) return false;
+    if (Array.isArray(node)) {
+      let marked = false;
+      let clean = false;
+      for (let i = 0; i < node.length; i++) {
+        if (jsonContainsFeedMarker(node[i], 0)) marked = true;
+        else clean = true;
+      }
+      if (marked && clean) return true;
+      for (let i = 0; i < node.length; i++) {
+        if (jsonHasMixedFeedList(node[i], depth + 1)) return true;
+      }
+      return false;
+    }
+    const keys = Object.keys(node);
+    for (let i = 0; i < keys.length; i++) {
+      if (jsonHasMixedFeedList(node[keys[i]], depth + 1)) return true;
+    }
+    return false;
   }
 
   function trackingUrlIsAd(bytes) {
@@ -491,6 +543,107 @@
     return changed ? encodeMessage(out) : bytes;
   }
 
+  function indexOfBytes(hay, needle) {
+    if (!hay || !needle || hay.length < needle.length) return -1;
+    const last = hay.length - needle.length;
+    for (let i = 0; i <= last; i++) {
+      let matched = true;
+      for (let j = 0; j < needle.length; j++) {
+        if (hay[i + j] !== needle[j]) {
+          matched = false;
+          break;
+        }
+      }
+      if (matched) return i;
+    }
+    return -1;
+  }
+
+  function containsFeedMarker(bytes) {
+    for (let i = 0; i < FEED_MARKERS.length; i++) {
+      if (indexOfBytes(bytes, FEED_MARKERS[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  // 信息流广告经常是一整条 rich item：里面既有赞助标题，也有 pagead。
+  // 只删 URL 会留下卡片。这里在「同一字段号下既有广告项又有正常项」时删掉广告项；
+  // 外层只有一个子消息时继续往下找，避免把整页浏览结果删掉。
+  function stripFeed(bytes) {
+    if (!bytes || !containsFeedMarker(bytes)) return bytes;
+    let fields;
+    try {
+      fields = parseMessage(bytes);
+    } catch (error) {
+      return null;
+    }
+
+    const groups = new Map();
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      if (field.wire !== 2) continue;
+      let group = groups.get(field.fieldNo);
+      if (!group) {
+        group = [];
+        groups.set(field.fieldNo, group);
+      }
+      group.push(field);
+    }
+
+    const drop = new Set();
+    const replace = new Map();
+    let split = false;
+    groups.forEach(function (group) {
+      const marked = [];
+      const clean = [];
+      for (let i = 0; i < group.length; i++) {
+        if (containsFeedMarker(group[i].data)) marked.push(group[i]);
+        else clean.push(group[i]);
+      }
+      if (!marked.length || !clean.length) return;
+      // 同一字段号下如果“正常项”只是标题这类纯文本，这是一张广告卡片，不是视频列表。
+      // 整张卡片交给上层删掉，避免只抠掉 pagead 后标题还留在首页。
+      let cleanMessage = false;
+      for (let i = 0; i < clean.length; i++) {
+        if (!looksLikeText(clean[i].data)) {
+          cleanMessage = true;
+          break;
+        }
+      }
+      if (!cleanMessage) return;
+      split = true;
+      for (let i = 0; i < marked.length; i++) {
+        const inner = stripFeed(marked[i].data);
+        if (!inner || sameBytes(inner, marked[i].data)) drop.add(marked[i]);
+        else replace.set(marked[i], inner);
+      }
+    });
+
+    if (!split) {
+      groups.forEach(function (group) {
+        if (group.length !== 1 || !containsFeedMarker(group[0].data)) return;
+        const inner = stripFeed(group[0].data);
+        if (inner && !sameBytes(inner, group[0].data)) replace.set(group[0], inner);
+      });
+    }
+
+    if (drop.size === 0 && replace.size === 0) return null;
+    const out = [];
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      if (drop.has(field)) continue;
+      if (replace.has(field)) out.push({ fieldNo: field.fieldNo, wire: 2, data: replace.get(field) });
+      else out.push(field);
+    }
+    return encodeMessage(out);
+  }
+
+  function applyFeed(bytes) {
+    const next = stripFeed(bytes);
+    if (!next) return bytes;
+    return next;
+  }
+
   function stripAdUrls(bytes, depth) {
     if (depth > 16 || !bytes || bytes.length === 0 || looksLikeText(bytes)) return bytes;
     let fields;
@@ -531,6 +684,7 @@
     if (/\/youtubei\/v1\/player(?:\?|$)/.test(url)) return "player";
     if (/\/youtubei\/v1\/get_watch(?:\?|$)/.test(url)) return "watch";
     if (/\/youtubei\/v1\/reel\/reel_(?:watch_sequence|item_watch)(?:\?|$)/.test(url)) return "shorts";
+    if (/\/youtubei\/v1\/(?:browse|next|search)(?:\?|$)/.test(url)) return "feed";
     return "generic";
   }
 
@@ -538,6 +692,7 @@
     if (kind === "player") return stripPlayer(bytes);
     if (kind === "watch") return stripWatch(bytes);
     if (kind === "shorts") return stripShorts(bytes);
+    if (kind === "feed") return applyFeed(bytes);
     return stripAdUrls(bytes, 0);
   }
 
@@ -590,8 +745,24 @@
     return next;
   }
 
+  function emptyText() {
+    return {
+      response: {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+        body: ""
+      }
+    };
+  }
+
   function handleRequest() {
     const url = ($request && $request.url) || "";
+    // Onesie（ack）把播放器响应加密放在 initplayback 里，本地去不掉贴片。
+    // 空 200 会让 App 立刻改请求 /youtubei/v1/player，而不是一直等到超时。
+    // oad 是广告片自己的 initplayback。普通 videoplayback 和没有这两个参数的 initplayback 原样放行。
+    if (/^https?:\/\/[^/]*googlevideo\.com\/initplayback\?/.test(url) && /[?&]ack=|[?&]oad=/.test(url)) {
+      return emptyText();
+    }
     // 不改播放请求正文。请求体可能带完整性校验，改写会导致正片加载失败。
     if (!/\/youtubei\/v1\/player\/ad_break(?:\?|$)/.test(url)) return {};
     const type = headerValue($request && $request.headers, "content-type");
