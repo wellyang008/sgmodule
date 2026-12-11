@@ -21,7 +21,7 @@ AND,((OR,((DOMAIN,gql.reddit.com),(DOMAIN,gql-fed.reddit.com),(DOMAIN,www.reddit
 ^https?:\/\/www\.redditstatic\.com\/ads\/ data-type=text data="" status-code=200
 
 [Script]
-Reddit-Response = type=http-response,pattern=^https?:\/\/((gql(-fed)?|oauth|gateway|www|old|new|m|sh)\.reddit\.com|reddit\.com)\/,requires-body=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/Reddit-BanAD.js,script-update-interval=3600,timeout=15
+Reddit-Response = type=http-response,pattern=^https?:\/\/((gql(-fed)?|oauth|gateway|www|old|new|m|sh)\.reddit\.com|reddit\.com)\/,requires-body=true,max-size=12582912,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/cursor/reddit-ban-ad-9ef3/js/Reddit-BanAD.js?v=1,script-update-interval=3600,timeout=15
 
 [MITM]
 hostname = %APPEND% gql.reddit.com, gql-fed.reddit.com, www.reddit.com, old.reddit.com, new.reddit.com, m.reddit.com, sh.reddit.com, oauth.reddit.com, gateway.reddit.com, reddit.com
