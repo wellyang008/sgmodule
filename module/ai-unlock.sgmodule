@@ -1,7 +1,9 @@
 #!name = 流媒体与 AI 解锁检测
-#!desc = 检测 ChatGPT、Claude、Gemini、Grok、Copilot、Perplexity、Poe、Meta AI、Muse、Netflix、YouTube Premium 的解锁状态与出口地区，区分地区受限与 IP 风控
+#!desc = 检测 ChatGPT、Claude、Gemini、Grok、Copilot、Perplexity、Poe、Meta AI、Muse、Netflix、YouTube Premium 的解锁状态与出口地区，区分地区受限与 IP 风控。适用于 Surge iOS 与 Mac。
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
+#!category = 解锁检测
+#!system = ios,mac
 
 [Script]
 ai_unlock_script = type=generic,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/ai_unlock.js?v=20261222-5,timeout=45,script-update-interval=3600

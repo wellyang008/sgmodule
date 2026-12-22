@@ -3,6 +3,7 @@
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
 #!category = 广告拦截
+#!system = ios,mac
 
 [Rule]
 # 这些主机只提供广告像素和测量，不提供帖子、评论或媒体。
