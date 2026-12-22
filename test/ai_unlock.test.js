@@ -15,7 +15,11 @@ async function run(fixtures) {
   let calls = 0;
   global.$httpClient = {
     get(opts, cb) {
-      const hit = fixtures.find(([needle]) => opts.url.includes(needle));
+      let hit = fixtures.find(([needle]) => opts.url.includes(needle));
+      if (!hit && opts.url.includes("/cdn-cgi/trace"))
+        hit = ["", { status: 200, body: "loc=US\n" }];
+      if (!hit && (opts.url.includes("meta.ai") || opts.url.includes("muse.ai")))
+        hit = ["", { status: 200, body: "ok" }];
       setTimeout(() => {
         if (!hit || hit[1] === "error") cb(new Error("network"), null, "");
         else
@@ -65,6 +69,10 @@ function trace(loc) {
   assert.ok(r.content.includes("✅ Gemini：可用（🇺🇸 US）"), r.content);
   assert.ok(r.content.includes("✅ Netflix：完整解锁（🇺🇸 US）"), r.content);
   assert.ok(r.content.includes("✅ YouTube Premium：可用（🇺🇸 US）"), r.content);
+  assert.ok(r.content.includes("✅ Grok：地区可用（🇺🇸 US）"), r.content);
+  assert.ok(r.content.includes("✅ Copilot：地区可用（🇺🇸 US）"), r.content);
+  assert.ok(r.content.includes("✅ Meta AI：可达"), r.content);
+  assert.ok(r.content.includes("✅ Muse：可达"), r.content);
 
   // 2) HK egress: Claude/ChatGPT restricted, Gemini allowed, Netflix originals only
   r = await run([
@@ -96,7 +104,8 @@ function trace(loc) {
     ["netflix.com/title/80057281", { status: 403, body: "" }],
     ["youtube.com/premium", { status: 200, body: '"gl":"CN" www.google.cn' }]
   ]);
-  assert.ok(r.content.includes("⚠️ ChatGPT：风控拦截"), r.content);
+  // cf_details/type:dc is only an IP-type flag, not unusable
+  assert.ok(r.content.includes("✅ ChatGPT：可用 · IP 被标记（🇺🇸 US）"), r.content);
   assert.ok(r.content.includes("⚠️ Claude：地区可用 · 人机验证（🇯🇵 JP）"), r.content);
   assert.ok(r.content.includes("❌ Gemini：地区受限（🇨🇳 CN）"), r.content);
   assert.ok(r.content.includes("⚠️ Netflix：IP 被封禁"), r.content);
@@ -105,7 +114,21 @@ function trace(loc) {
   // 4) Total network failure: unknowns, no false success
   r = await run([["", "error"]]);
   assert.ok(!/^✅/m.test(r.content), r.content);
-  assert.strictEqual((r.content.match(/❔/g) || []).length, 5, r.content);
+  assert.strictEqual((r.content.match(/❔/g) || []).length, 11, r.content);
+
+  // 5) Explicit client rejection still warns
+  r = await run([
+    ["chatgpt.com/cdn-cgi/trace", trace("US")],
+    ["claude.ai/cdn-cgi/trace", trace("US")],
+    ["cookie_requirements", { status: 200, body: '{"cookie_consent_required":false}' }],
+    ["ios.chat.openai.com", { status: 403, body: "disallowed isp" }],
+    ["claude.ai/", { status: 200, body: "Claude" }],
+    ["gemini.google.com", { status: 200, body: 'x,2,1,200,"USA",y' }],
+    ["netflix.com/title/70143836", { status: 200, body: "70143836" }],
+    ["netflix.com/title/80057281", { status: 200, body: "80057281" }],
+    ["youtube.com/premium", { status: 200, body: '"gl":"US" YouTube Premium' }]
+  ]);
+  assert.ok(r.content.includes("⚠️ ChatGPT：客户端被拒 · IP 风控（🇺🇸 US）"), r.content);
 
   console.log("ai_unlock tests passed");
 })().catch((e) => {

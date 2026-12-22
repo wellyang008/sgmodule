@@ -131,18 +131,23 @@ async function checkChatGPT() {
   ) {
     return line("❌", "ChatGPT", "地区受限", loc);
   }
-  if (
+  // cf_details / type:dc|vpn 只是 IP 类型标记（机房/代理），实测不等于不可用，
+  // 只作附注；disallowed isp / blocked 才是客户端被明确拒绝。
+  const ipFlagged =
     clientBody.includes("cf_details") ||
+    /"type"\s*:\s*"(vpn|dc)"/.test(clientBody);
+  if (
     clientBody.includes("disallowed isp") ||
-    clientBody.includes("sorry, you have been blocked") ||
-    /"type"\s*:\s*"(vpn|dc)"/.test(clientBody)
+    clientBody.includes("sorry, you have been blocked")
   ) {
-    return line("⚠️", "ChatGPT", "风控拦截 · IP 被标记", loc);
+    return line("⚠️", "ChatGPT", "客户端被拒 · IP 风控", loc);
   }
   if (cookieBody.includes("cookie_consent_required")) {
-    return line("✅", "ChatGPT", "可用", loc);
+    return line("✅", "ChatGPT", ipFlagged ? "可用 · IP 被标记" : "可用", loc);
   }
-  if (loc) return line("✅", "ChatGPT", "地区可用", loc);
+  if (loc) {
+    return line("✅", "ChatGPT", ipFlagged ? "地区可用 · IP 被标记" : "地区可用", loc);
+  }
   if (cookie.error && client.error) return line("❔", "ChatGPT", "网络错误", "");
   return line("❔", "ChatGPT", "未确认", loc);
 }
@@ -189,6 +194,34 @@ async function checkGemini() {
   if (home.status === 200) return line("❔", "Gemini", "未确认", "");
   return line("❔", "Gemini", "不可用（HTTP " + home.status + "）", "");
 }
+
+// Grok / Copilot / Perplexity / Poe：自有域名 Cloudflare trace 地区 + 已知受限名单
+async function traceCheck(name, host, deny) {
+  const loc = await traceLoc(host);
+  if (!loc) return line("❔", name, "网络错误", "");
+  if (deny.split(" ").includes(loc)) return line("❌", name, "地区受限", loc);
+  return line("✅", name, "地区可用", loc);
+}
+const checkGrok = () => traceCheck("Grok", "grok.com", "CN CU IR KP SY");
+const checkCopilot = () =>
+  traceCheck("Copilot", "copilot.microsoft.com", "CN RU BY CU IR KP SY");
+const checkPerplexity = () =>
+  traceCheck("Perplexity", "www.perplexity.ai", "CU IR KP SY");
+const checkPoe = () => traceCheck("Poe", "poe.com", "CN CU IR KP SY");
+
+// Meta AI / Muse：无公开地区接口，落地页各地区都能打开，只能测可达性，
+// 不冒充地区可用；账号能否注册/登录需实际打开确认。
+async function reachCheck(name, url) {
+  const r = await request(url, { headers: { "User-Agent": UA_IOS } });
+  if (r.error) return line("❔", name, "网络错误", "");
+  if (/not available in your (country|region)|isn't available in your/i.test(r.body)) {
+    return line("❌", name, "地区受限", "");
+  }
+  if (r.status >= 200 && r.status < 400) return line("✅", name, "可达", "");
+  return line("❔", name, "未确认", "");
+}
+const checkMetaAI = () => reachCheck("Meta AI", "https://www.meta.ai/");
+const checkMuse = () => reachCheck("Muse", "https://muse.ai/");
 
 async function checkNetflix() {
   // 70143836 = 授权剧（Breaking Bad），80057281 = 自制剧（Stranger Things）
@@ -259,6 +292,12 @@ async function checkYouTubePremium() {
     checkChatGPT(),
     checkClaude(),
     checkGemini(),
+    checkGrok(),
+    checkCopilot(),
+    checkPerplexity(),
+    checkPoe(),
+    checkMetaAI(),
+    checkMuse(),
     checkNetflix(),
     checkYouTubePremium()
   ]);
