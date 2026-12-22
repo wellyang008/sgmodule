@@ -104,8 +104,7 @@ function trace(loc) {
     ["netflix.com/title/80057281", { status: 403, body: "" }],
     ["youtube.com/premium", { status: 200, body: '"gl":"CN" www.google.cn' }]
   ]);
-  // cf_details/type:dc is only an IP-type flag, not unusable
-  assert.ok(r.content.includes("✅ ChatGPT：可用 · IP 被标记（🇺🇸 US）"), r.content);
+  assert.ok(r.content.includes("⚠️ ChatGPT：风控拦截 · IP 被标记（🇺🇸 US）"), r.content);
   assert.ok(r.content.includes("⚠️ Claude：地区可用 · 人机验证（🇯🇵 JP）"), r.content);
   assert.ok(r.content.includes("❌ Gemini：地区受限（🇨🇳 CN）"), r.content);
   assert.ok(r.content.includes("⚠️ Netflix：IP 被封禁"), r.content);
@@ -128,7 +127,7 @@ function trace(loc) {
     ["netflix.com/title/80057281", { status: 200, body: "80057281" }],
     ["youtube.com/premium", { status: 200, body: '"gl":"US" YouTube Premium' }]
   ]);
-  assert.ok(r.content.includes("⚠️ ChatGPT：客户端被拒 · IP 风控（🇺🇸 US）"), r.content);
+  assert.ok(r.content.includes("⚠️ ChatGPT：风控拦截 · IP 被标记（🇺🇸 US）"), r.content);
 
   console.log("ai_unlock tests passed");
 })().catch((e) => {

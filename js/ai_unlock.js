@@ -131,23 +131,18 @@ async function checkChatGPT() {
   ) {
     return line("❌", "ChatGPT", "地区受限", loc);
   }
-  // cf_details / type:dc|vpn 只是 IP 类型标记（机房/代理），实测不等于不可用，
-  // 只作附注；disallowed isp / blocked 才是客户端被明确拒绝。
-  const ipFlagged =
-    clientBody.includes("cf_details") ||
-    /"type"\s*:\s*"(vpn|dc)"/.test(clientBody);
   if (
+    clientBody.includes("cf_details") ||
     clientBody.includes("disallowed isp") ||
-    clientBody.includes("sorry, you have been blocked")
+    clientBody.includes("sorry, you have been blocked") ||
+    /"type"\s*:\s*"(vpn|dc)"/.test(clientBody)
   ) {
-    return line("⚠️", "ChatGPT", "客户端被拒 · IP 风控", loc);
+    return line("⚠️", "ChatGPT", "风控拦截 · IP 被标记", loc);
   }
   if (cookieBody.includes("cookie_consent_required")) {
-    return line("✅", "ChatGPT", ipFlagged ? "可用 · IP 被标记" : "可用", loc);
+    return line("✅", "ChatGPT", "可用", loc);
   }
-  if (loc) {
-    return line("✅", "ChatGPT", ipFlagged ? "地区可用 · IP 被标记" : "地区可用", loc);
-  }
+  if (loc) return line("✅", "ChatGPT", "地区可用", loc);
   if (cookie.error && client.error) return line("❔", "ChatGPT", "网络错误", "");
   return line("❔", "ChatGPT", "未确认", loc);
 }
