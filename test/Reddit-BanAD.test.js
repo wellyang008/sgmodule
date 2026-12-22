@@ -469,7 +469,7 @@ scriptUrls.forEach((url) => {
 });
 assert.ok(moduleText.includes("#!author = wellyang008"));
 assert.ok(moduleText.includes("#!homepage = https://github.com/wellyang008/sgmodule"));
-assert.ok(moduleText.includes("#!category = 广告拦截"));
+assert.ok(moduleText.includes("分类：广告拦截。适用于 Surge iOS 与 Mac。"));
 assert.ok(moduleText.includes("HTTPS 解密"));
 ["gql.reddit.com", "gql-fed.reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com", "m.reddit.com", "sh.reddit.com", "oauth.reddit.com", "gateway.reddit.com", "reddit.com"].forEach((host) => {
   assert.ok(moduleText.includes(host), host);

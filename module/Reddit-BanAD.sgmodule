@@ -1,8 +1,7 @@
 #!name = Reddit 去广告
-#!desc = 去除 Reddit iOS App 与网页的信息流推广帖、帖子页和评论区广告。需开启 HTTPS 解密并信任证书。MITM 主机：gql.reddit.com、gql-fed.reddit.com、www.reddit.com、old.reddit.com、new.reddit.com、m.reddit.com、sh.reddit.com、oauth.reddit.com、gateway.reddit.com、reddit.com。适用于 Surge iOS 与 Mac。
+#!desc = 去除 Reddit iOS App 与网页的信息流推广帖、帖子页和评论区广告。需开启 HTTPS 解密并信任证书。MITM 主机：gql.reddit.com、gql-fed.reddit.com、www.reddit.com、old.reddit.com、new.reddit.com、m.reddit.com、sh.reddit.com、oauth.reddit.com、gateway.reddit.com、reddit.com。分类：广告拦截。适用于 Surge iOS 与 Mac。
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
-#!category = 广告拦截
 
 [Rule]
 # 这些主机只提供广告像素和测量，不提供帖子、评论或媒体。
