@@ -3,7 +3,6 @@
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
 #!category = 广告拦截
-#!system = ios,mac
 
 [Rule]
 # 这些域名只提供广告和广告测量，播放走 googlevideo.com，不在这里拒绝。

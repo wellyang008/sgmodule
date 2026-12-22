@@ -3,7 +3,6 @@
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
 #!category = 解锁检测
-#!system = ios,mac
 
 [Script]
 ai_unlock_script = type=generic,script-path=https://raw.githubusercontent.com/wellyang008/sgmodule/main/js/ai_unlock.js?v=20261222-5,timeout=45,script-update-interval=3600
