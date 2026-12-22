@@ -7,6 +7,7 @@ Surge 模块集合。
 | 流媒体与 AI 解锁检测 | 检测 ChatGPT、Claude、Gemini、Grok、Copilot、Perplexity、Poe、Meta AI、Muse、Netflix、YouTube Premium 的解锁状态与出口地区，区分地区受限与 IP 风控 | [ai-unlock.sgmodule](https://raw.githubusercontent.com/wellyang008/sgmodule/main/module/ai-unlock.sgmodule) |
 | YouTube 去广告 | 去除 YouTube App 与网页的首页赞助、片头广告和 Shorts 广告（需 HTTPS 解密） | [YouTube-BanAD.sgmodule](https://raw.githubusercontent.com/wellyang008/sgmodule/main/module/YouTube-BanAD.sgmodule) |
 | Reddit 去广告 | 去除 Reddit iOS App 与网页的推广帖和评论区广告（需 HTTPS 解密） | [Reddit-BanAD.sgmodule](https://raw.githubusercontent.com/wellyang008/sgmodule/main/module/Reddit-BanAD.sgmodule) |
+| Siri 大模型 | 把 Siri 问答/画图/写作工具/视觉智能改成自备大模型 API（Fork 自 SirilLM/siri-llm v1.7.0，脚本已审计并固定在本仓库，key 只发往所选服务商） | [Siri.LLM.sgmodule](https://raw.githubusercontent.com/wellyang008/sgmodule/main/siri-llm/Siri.LLM.sgmodule) |
 
 ## 解锁检测判定方式
 
