@@ -1,5 +1,6 @@
 #!name = YouTube 去广告
 #!desc = 去除 YouTube App 与网页的首页赞助、片头广告和 Shorts 广告。需开启 HTTPS 解密并信任证书。分类：广告拦截。适用于 Surge iOS 与 Mac。
+#!category=广告拦截
 #!author = wellyang008
 #!homepage = https://github.com/wellyang008/sgmodule
 
