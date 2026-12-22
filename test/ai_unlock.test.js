@@ -129,6 +129,16 @@ function trace(loc) {
   ]);
   assert.ok(r.content.includes("⚠️ ChatGPT：风控拦截 · IP 被标记（🇺🇸 US）"), r.content);
 
+  // 6) Meta AI homepage bot-blocked (403) but robots.txt reachable
+  r = await run([
+    ["meta.ai/robots.txt", { status: 200, body: "User-agent: *" }],
+    ["meta.ai", { status: 403, body: "blocked" }],
+    ["muse.ai/robots.txt", { status: 403, body: "" }],
+    ["muse.ai", { status: 403, body: "" }]
+  ]);
+  assert.ok(r.content.includes("✅ Meta AI：可达"), r.content);
+  assert.ok(r.content.includes("❔ Muse：未确认（HTTP 403）"), r.content);
+
   console.log("ai_unlock tests passed");
 })().catch((e) => {
   console.error(e);

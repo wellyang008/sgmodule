@@ -206,14 +206,29 @@ const checkPoe = () => traceCheck("Poe", "poe.com", "CN CU IR KP SY");
 
 // Meta AI / Muse：无公开地区接口，落地页各地区都能打开，只能测可达性，
 // 不冒充地区可用；账号能否注册/登录需实际打开确认。
-async function reachCheck(name, url) {
-  const r = await request(url, { headers: { "User-Agent": UA_IOS } });
-  if (r.error) return line("❔", name, "网络错误", "");
-  if (/not available in your (country|region)|isn't available in your/i.test(r.body)) {
-    return line("❌", name, "地区受限", "");
+async function reachCheck(name, base) {
+  // 首页常对脚本请求返回 403/400（机器人拦截），robots.txt 一般不拦；
+  // 依次兜底，任一 2xx/3xx 算可达，全失败时把状态码报出来便于定位。
+  const attempts = [
+    { url: base + "robots.txt", ua: UA_DESKTOP },
+    { url: base, ua: UA_DESKTOP },
+    { url: base, ua: UA_IOS }
+  ];
+  let lastStatus = 0;
+  for (const a of attempts) {
+    const r = await request(a.url, {
+      headers: { "User-Agent": a.ua },
+      timeout: 8
+    });
+    if (r.error) continue;
+    lastStatus = r.status;
+    if (/not available in your (country|region)|isn't available in your/i.test(r.body)) {
+      return line("❌", name, "地区受限", "");
+    }
+    if (r.status >= 200 && r.status < 400) return line("✅", name, "可达", "");
   }
-  if (r.status >= 200 && r.status < 400) return line("✅", name, "可达", "");
-  return line("❔", name, "未确认", "");
+  if (!lastStatus) return line("❔", name, "网络错误", "");
+  return line("❔", name, "未确认（HTTP " + lastStatus + "）", "");
 }
 const checkMetaAI = () => reachCheck("Meta AI", "https://www.meta.ai/");
 const checkMuse = () => reachCheck("Muse", "https://muse.ai/");
